@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [string]$Version = '1.0.0-beta.1',
+  [string]$Version = '1.0.2',
   [string]$ProductVersion,
   [string]$OutputDirectory,
   [string]$CertificateThumbprint = $env:NEXUS_SIGN_CERT_THUMBPRINT,
