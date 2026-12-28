@@ -1,24 +1,49 @@
 
-name: Prepare Nexus Installer
+name: Build Fixed Nexus Installer
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  inspect:
+  build:
     runs-on: windows-latest
 
     steps:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Read remaining release script
+      - name: Install .NET SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build unsigned Nexus installer
         shell: pwsh
         run: |
-          $file = Get-Content src/installer/nexus/build-release.ps1
+          $ErrorActionPreference = 'Stop'
 
-          Write-Host "=== RELEASE SCRIPT REMAINDER ==="
+          & ./src/installer/nexus/build-release.ps1 `
+            -Version '1.0.0-beta.1' `
+            -DeveloperUnsigned `
+            -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts"
 
-          for ($i = 40; $i -lt $file.Length; $i++) {
-            Write-Host "$($i + 1): $($file[$i])"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Nexus installer build failed."
           }
+
+      - name: Upload Nexus installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fixed-Nexus-Windows-x64
+          path: |
+            artifacts/installer/*.msi
+            artifacts/windows-x64/**
+            artifacts/Nexus-*-source.zip
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
