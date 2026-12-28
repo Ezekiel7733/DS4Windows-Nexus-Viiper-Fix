@@ -1,5 +1,5 @@
 
-name: Inspect Nexus Build Configuration
+name: Inspect Nexus Installer
 
 on:
   workflow_dispatch:
@@ -12,26 +12,29 @@ jobs:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Inspect project configuration
+      - name: Inspect installer files
         shell: pwsh
         run: |
-          Write-Host "=== MAIN APPLICATION ==="
-          Get-Content src/DS4Windows/DS4WinWPF.csproj
+          Write-Host "=== INSTALLER FILES ==="
 
-          Write-Host "=== VIIPER PROJECT ==="
-          Get-Content src/Nexus.Viiper/Nexus.Viiper.csproj
-
-          Write-Host "=== BOOTSTRAPPER ==="
-          Get-Content src/installer/DS4Windows.Bootstrapper/DS4Windows.Bootstrapper.csproj
-
-          Write-Host "=== SETUP ACTIONS ==="
-          Get-Content src/installer/DS4Windows.SetupActions/DS4Windows.SetupActions.csproj
-
-          Write-Host "=== BUILD CONFIGURATION FILES ==="
-          Get-ChildItem -Path . -Include global.json,Directory.Build.props,Directory.Build.targets,*.wxs,*.wixproj -Recurse |
+          Get-ChildItem src/installer -Recurse -File |
             Select-Object -ExpandProperty FullName
 
-          Write-Host "=== INSTALLER DOCUMENTATION ==="
-          Get-ChildItem -Path . -Include README.md,*.md -Recurse |
-            Select-String -Pattern "installer|publish|bootstrapper|wix|setup" |
-            Select-Object -First 50
+          Write-Host "=== WIX PROJECTS ==="
+
+          Get-ChildItem src -Recurse -Include *.wixproj,*.wxs,*.wxi |
+            ForEach-Object {
+              Write-Host "FILE: $($_.FullName)"
+              Get-Content $_.FullName
+            }
+
+          Write-Host "=== BUILD SCRIPTS ==="
+
+          Get-ChildItem -Path . -Recurse -File |
+            Where-Object {
+              $_.Name -match 'build|publish|installer|release'
+            } |
+            Select-Object -ExpandProperty FullName
+
+          Write-Host "=== SOLUTION PROJECT REFERENCES ==="
+          Select-String -Path src/DS4WindowsWPF.sln -Pattern '\.csproj|\.wixproj'
