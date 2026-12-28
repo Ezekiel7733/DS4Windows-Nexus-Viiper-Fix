@@ -1,49 +1,31 @@
 
-name: Build Fixed Nexus Installer
+name: Check Nexus Version
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
-  build:
+  inspect:
     runs-on: windows-latest
 
     steps:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Install .NET SDKs
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-
-      - name: Build unsigned Nexus installer
+      - name: Find Nexus release identity
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
+          Write-Host "=== DS4Windows.release FILES ==="
 
-          & ./src/installer/nexus/build-release.ps1 `
-            -Version '1.0.0-beta.1' `
-            -DeveloperUnsigned `
-            -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts"
+          Get-ChildItem src -Filter DS4Windows.release -Recurse |
+            ForEach-Object {
+              Write-Host "FILE: $($_.FullName)"
+              Write-Host "CONTENTS:"
+              Get-Content $_.FullName
+            }
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "Nexus installer build failed."
-          }
+          Write-Host "=== NEXUS VERSION REFERENCES ==="
 
-      - name: Upload Nexus installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: Fixed-Nexus-Windows-x64
-          path: |
-            artifacts/installer/*.msi
-            artifacts/windows-x64/**
-            artifacts/Nexus-*-source.zip
-            artifacts/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 7
+          Get-ChildItem src -Recurse -File |
+            Select-String -Pattern 'Nexus [0-9]+\.[0-9]+\.[0-9]+' |
+            Select-Object -First 20
