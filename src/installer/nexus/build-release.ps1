@@ -59,33 +59,40 @@ if ((Get-Content -Raw $releaseFile).Trim() -ne "Nexus $Version") {
 }
 $managed = Get-ChildItem -LiteralPath $publish -Recurse -File | Where-Object {$_.Name -ne '.ds4windows-managed-files.txt'} | ForEach-Object {[IO.Path]::GetRelativePath($publish,$_.FullName).Replace('\','/')}
 [IO.File]::WriteAllLines((Join-Path $publish '.ds4windows-managed-files.txt'),[string[]]$managed)
-# Harvest only the prepared application payload. Settings in AppData\DS4WindowsNexus are never installer components.
+
+# Generate deterministic WiX components and package manifest.
+# Settings in AppData\DS4WindowsNexus are never installer components.
+
 $fragment = Join-Path $output 'NexusFiles.wxs'
-$ns = 'http://wixtoolset.org/schemas/v4/wxs'
-$doc = [Xml.XmlDocument]::new()
-$wix = $doc.CreateElement('Wix',$ns); [void]$doc.AppendChild($wix)
-$body = $doc.CreateElement('Fragment',$ns); [void]$wix.AppendChild($body)
-$directory = $doc.CreateElement('DirectoryRef',$ns); $directory.SetAttribute('Id','INSTALLFOLDER'); [void]$body.AppendChild($directory)
-$group = $doc.CreateElement('ComponentGroup',$ns); $group.SetAttribute('Id','NexusFiles'); [void]$body.AppendChild($group)
-$dirs = @{''=$directory}; $counter=0
-Get-ChildItem -LiteralPath $publish -Recurse -File | Sort-Object FullName | ForEach-Object {
-  $relative = [IO.Path]::GetRelativePath($publish,$_.FullName)
-  $parentRelative = [IO.Path]::GetDirectoryName($relative)
-  $parent = $directory; $trail=''
-  foreach ($part in ($parentRelative -split '[\\/]' | Where-Object {$_})) {
-    $trail = if ($trail) { "$trail\$part" } else { $part }
-    if (-not $dirs.ContainsKey($trail)) { $d=$doc.CreateElement('Directory',$ns);$d.SetAttribute('Id',"Dir$($dirs.Count)");$d.SetAttribute('Name',$part);[void]$parent.AppendChild($d);$dirs[$trail]=$d }
-    $parent=$dirs[$trail]
-  }
-  # Stable IDs are derived from relative paths rather than enumeration order.
-  $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($relative.ToLowerInvariant()))).Substring(0,24)
-  $component=$doc.CreateElement('Component',$ns);$component.SetAttribute('Id',"C$hash");$component.SetAttribute('Guid','*');[void]$parent.AppendChild($component)
-  $file=$doc.CreateElement('File',$ns);$file.SetAttribute('Id',"F$hash");$file.SetAttribute('Source',$_.FullName);$file.SetAttribute('KeyPath','no');[void]$component.AppendChild($file)
-  $reg=$doc.CreateElement('RegistryValue',$ns);$reg.SetAttribute('Root','HKCU');$reg.SetAttribute('Key','Software\EmuCores\Nexus\Files');$reg.SetAttribute('Name',$hash);$reg.SetAttribute('Value',"[#F$hash]");$reg.SetAttribute('Type','string');$reg.SetAttribute('KeyPath','yes');[void]$component.AppendChild($reg)
-  $remove=$doc.CreateElement('RemoveFolder',$ns);$remove.SetAttribute('Id',"R$hash");$remove.SetAttribute('On','uninstall');[void]$component.AppendChild($remove)
-  $ref=$doc.CreateElement('ComponentRef',$ns);$ref.SetAttribute('Id',"C$hash");[void]$group.AppendChild($ref)
+$manifest = Join-Path $publish 'Nexus.manifest.json'
+$generator = Join-Path $root 'utils/generate-installer-files.py'
+
+$python = Get-Command python.exe -ErrorAction SilentlyContinue
+if (-not $python) {
+    $python = Get-Command python -ErrorAction Stop
 }
-$doc.Save($fragment)
+
+& $python.Source $generator `
+    $publish `
+    $fragment `
+    $manifest `
+    --version $Version
+
+if ($LASTEXITCODE -ne 0) {
+    throw 'Nexus WiX and manifest generation failed.'
+}
+
+if (-not (Test-Path $fragment)) {
+    throw 'NexusFiles.wxs was not generated.'
+}
+
+Write-Host "Generated WiX fragment: $fragment"
+Write-Host "Generated manifest: $manifest"
+
+# Reject invalid automatically-generated component GUIDs.
+if (Select-String -Path $fragment -Pattern 'Guid="\*"') {
+    throw 'Invalid automatic WiX component GUID found.'
+}
 $msiFolder=Join-Path $output 'installer'
 Run-Dotnet -Arguments @('build', (Join-Path $PSScriptRoot 'Nexus.Package.wixproj'), '-c', 'Release', "-p:ProductVersion=$ProductVersion", "-p:PublishRoot=$publish", "-p:NexusFilesFragment=$fragment", '-o', $msiFolder)
 $msi = Get-ChildItem -LiteralPath $msiFolder -Filter '*.msi' | Select-Object -First 1
