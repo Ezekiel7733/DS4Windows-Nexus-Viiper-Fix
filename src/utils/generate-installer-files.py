@@ -129,7 +129,7 @@ def main() -> int:
         '    </DirectoryRef>',
         '  </Fragment>',
         '  <Fragment>',
-        '    <ComponentGroup Id="PublishedFiles">',
+        '    <ComponentGroup Id="NexusFiles">',
     ])
     lines.extend(f'      <ComponentRef Id="{component_id}" />' for component_id in component_refs)
     lines.extend([
