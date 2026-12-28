@@ -1,5 +1,5 @@
 
-name: Check Nexus Version
+name: Check Nexus Release Identity
 
 on:
   workflow_dispatch:
@@ -7,25 +7,20 @@ on:
 jobs:
   inspect:
     runs-on: windows-latest
-
     steps:
-      - name: Download source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Find Nexus release identity
+      - name: Inspect version configuration
         shell: pwsh
         run: |
-          Write-Host "=== DS4Windows.release FILES ==="
+          Write-Host "=== RELEASE FILE SEARCH ==="
+          Get-ChildItem -Force -Recurse -Filter DS4Windows.release |
+            Select-Object -ExpandProperty FullName
 
-          Get-ChildItem src -Filter DS4Windows.release -Recurse |
-            ForEach-Object {
-              Write-Host "FILE: $($_.FullName)"
-              Write-Host "CONTENTS:"
-              Get-Content $_.FullName
-            }
+          Write-Host "=== PROJECT VERSION SETTINGS ==="
+          Select-String -Path src/DS4Windows/DS4WinWPF.csproj `
+            -Pattern 'Version|AssemblyVersion|InformationalVersion|ProductVersion'
 
-          Write-Host "=== NEXUS VERSION REFERENCES ==="
-
-          Get-ChildItem src -Recurse -File |
-            Select-String -Pattern 'Nexus [0-9]+\.[0-9]+\.[0-9]+' |
-            Select-Object -First 20
+          Write-Host "=== RELEASE SCRIPT VERSION CHECK ==="
+          Select-String -Path src/installer/nexus/build-release.ps1 `
+            -Pattern 'DS4Windows.release|Version|ProductVersion'
