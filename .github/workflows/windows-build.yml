@@ -1,0 +1,24 @@
+
+name: Build Fixed Nexus
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Locate project
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Filter *.sln
+          Get-ChildItem -Recurse -Filter *.csproj
