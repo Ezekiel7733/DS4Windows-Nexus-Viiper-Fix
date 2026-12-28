@@ -1,26 +1,53 @@
 
-name: Check Nexus Release Identity
+name: Build Nexus Installer
 
 on:
   workflow_dispatch:
 
 jobs:
-  inspect:
+  build:
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Inspect version configuration
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Install WiX
         shell: pwsh
         run: |
-          Write-Host "=== RELEASE FILE SEARCH ==="
-          Get-ChildItem -Force -Recurse -Filter DS4Windows.release |
-            Select-Object -ExpandProperty FullName
+          dotnet tool install --global wix --version 5.0.2
+          wix --version
 
-          Write-Host "=== PROJECT VERSION SETTINGS ==="
-          Select-String -Path src/DS4Windows/DS4WinWPF.csproj `
-            -Pattern 'Version|AssemblyVersion|InformationalVersion|ProductVersion'
+      - name: Build Nexus installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
 
-          Write-Host "=== RELEASE SCRIPT VERSION CHECK ==="
-          Select-String -Path src/installer/nexus/build-release.ps1 `
-            -Pattern 'DS4Windows.release|Version|ProductVersion'
+          ./src/installer/nexus/build-release.ps1 `
+            -Version '1.0.2' `
+            -DeveloperUnsigned
+
+      - name: Display generated files
+        shell: pwsh
+        run: |
+          Write-Host "=== NEXUS RELEASE FILES ==="
+
+          Get-ChildItem artifacts/nexus-release -Recurse -File |
+            Select-Object FullName, Length
+
+      - name: Upload Nexus installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexus-1.0.2-Installer
+          path: |
+            artifacts/nexus-release/installer/*.msi
+            artifacts/nexus-release/windows-x64/**
+          if-no-files-found: error
+          retention-days: 14
