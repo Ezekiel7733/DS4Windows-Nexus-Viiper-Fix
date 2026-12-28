@@ -1,5 +1,5 @@
 
-name: Inspect Nexus Installer
+name: Prepare Nexus Installer
 
 on:
   workflow_dispatch:
@@ -12,29 +12,14 @@ jobs:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Inspect installer files
+      - name: Read Nexus installer instructions
         shell: pwsh
         run: |
-          Write-Host "=== INSTALLER FILES ==="
+          Write-Host "=== NEXUS BUILD SCRIPT ==="
+          Get-Content src/installer/nexus/build-release.ps1
 
-          Get-ChildItem src/installer -Recurse -File |
-            Select-Object -ExpandProperty FullName
+          Write-Host "=== NEXUS WIX PROJECT ==="
+          Get-Content src/installer/nexus/Nexus.Package.wixproj
 
-          Write-Host "=== WIX PROJECTS ==="
-
-          Get-ChildItem src -Recurse -Include *.wixproj,*.wxs,*.wxi |
-            ForEach-Object {
-              Write-Host "FILE: $($_.FullName)"
-              Get-Content $_.FullName
-            }
-
-          Write-Host "=== BUILD SCRIPTS ==="
-
-          Get-ChildItem -Path . -Recurse -File |
-            Where-Object {
-              $_.Name -match 'build|publish|installer|release'
-            } |
-            Select-Object -ExpandProperty FullName
-
-          Write-Host "=== SOLUTION PROJECT REFERENCES ==="
-          Select-String -Path src/DS4WindowsWPF.sln -Pattern '\.csproj|\.wixproj'
+          Write-Host "=== INSTALLER README ==="
+          Get-Content src/installer/README.md
