@@ -1,24 +1,37 @@
 
-name: Build Fixed Nexus
+name: Inspect Nexus Build Configuration
 
 on:
   workflow_dispatch:
 
 jobs:
-  build:
+  inspect:
     runs-on: windows-latest
 
     steps:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Install .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Locate project
+      - name: Inspect project configuration
         shell: pwsh
         run: |
-          Get-ChildItem -Recurse -Filter *.sln
-          Get-ChildItem -Recurse -Filter *.csproj
+          Write-Host "=== MAIN APPLICATION ==="
+          Get-Content src/DS4Windows/DS4WinWPF.csproj
+
+          Write-Host "=== VIIPER PROJECT ==="
+          Get-Content src/Nexus.Viiper/Nexus.Viiper.csproj
+
+          Write-Host "=== BOOTSTRAPPER ==="
+          Get-Content src/installer/DS4Windows.Bootstrapper/DS4Windows.Bootstrapper.csproj
+
+          Write-Host "=== SETUP ACTIONS ==="
+          Get-Content src/installer/DS4Windows.SetupActions/DS4Windows.SetupActions.csproj
+
+          Write-Host "=== BUILD CONFIGURATION FILES ==="
+          Get-ChildItem -Path . -Include global.json,Directory.Build.props,Directory.Build.targets,*.wxs,*.wixproj -Recurse |
+            Select-Object -ExpandProperty FullName
+
+          Write-Host "=== INSTALLER DOCUMENTATION ==="
+          Get-ChildItem -Path . -Include README.md,*.md -Recurse |
+            Select-String -Pattern "installer|publish|bootstrapper|wix|setup" |
+            Select-Object -First 50
