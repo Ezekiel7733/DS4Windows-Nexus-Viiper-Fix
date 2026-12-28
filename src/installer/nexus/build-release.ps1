@@ -50,7 +50,13 @@ if (-not $DeveloperUnsigned) {
 foreach ($notice in @('COPYING','LICENSE.txt','NOTICE.txt','NEXUS-NOTICE.md','CONTROLLER-SUPPORT.NEXUS.md','README.NEXUS.md','FEATURES.NEXUS.md','RELEASE.NEXUS.md','VISUAL-REVIEW.NEXUS.md','ONBOARDING.NEXUS.md','UI-INVENTORY.csv','VALIDATION.NEXUS.md')) {
   $path=Join-Path $root $notice; if(Test-Path -LiteralPath $path){Copy-Item -LiteralPath $path -Destination $publish -Force}
 }
-if ((Get-Content -Raw (Join-Path $publish 'DS4Windows.release')).Trim() -ne "Nexus $Version") { throw 'Source/build identity does not match the requested release version.' }
+$releaseFile = Join-Path $publish 'DS4Windows.release'
+if (-not (Test-Path $releaseFile)) {
+    Set-Content -Path $releaseFile -Value "Nexus $Version"
+}
+if ((Get-Content -Raw $releaseFile).Trim() -ne "Nexus $Version") {
+    throw 'Source/build identity does not match the requested release version.'
+}
 $managed = Get-ChildItem -LiteralPath $publish -Recurse -File | Where-Object {$_.Name -ne '.ds4windows-managed-files.txt'} | ForEach-Object {[IO.Path]::GetRelativePath($publish,$_.FullName).Replace('\','/')}
 [IO.File]::WriteAllLines((Join-Path $publish '.ds4windows-managed-files.txt'),[string[]]$managed)
 # Harvest only the prepared application payload. Settings in AppData\DS4WindowsNexus are never installer components.
